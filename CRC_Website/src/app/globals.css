@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-ink: #1c1712;
+  --color-ink-soft: #4a4036;
+  --color-cream: #fbf6ee;
+  --color-sand: #f1e6d4;
+  --color-ember: #c8501e;
+  --color-ember-dark: #9e3a12;
+  --color-gold: #e0a43a;
+  --color-night: #20160f;
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-cream);
+  color: var(--color-ink);
+}
+
+.grain {
+  background-image:
+    radial-gradient(ellipse 80% 60% at 50% 110%, rgba(224, 164, 58, 0.45), transparent 60%),
+    radial-gradient(ellipse 60% 50% at 80% 0%, rgba(200, 80, 30, 0.35), transparent 60%),
+    linear-gradient(180deg, #20160f 0%, #2b1c12 100%);
+}
+
+@keyframes flicker {
+  0%, 100% { transform: scaleY(1) translateY(0); opacity: 0.95; }
+  50% { transform: scaleY(1.04) translateY(-2px); opacity: 1; }
+}
+
+.flame {
+  transform-origin: 50% 100%;
+  animation: flicker 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flame { animation: none; }
+  html { scroll-behavior: auto; }
+}

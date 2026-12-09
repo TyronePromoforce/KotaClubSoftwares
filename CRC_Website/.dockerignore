@@ -1,0 +1,9 @@
+# Read by both Podman and Docker when building the Containerfile.
+node_modules
+.next
+data
+.env*
+!.env.example
+.git
+*.log
+README.md

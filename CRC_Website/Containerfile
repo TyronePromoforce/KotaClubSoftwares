@@ -1,0 +1,50 @@
+# Christian Revival Centre Newcastle website
+# Build:  podman build -t crc-website -f Containerfile .
+# Run:    podman run -d --name crc -p 3000:3000 -v crc-data:/data:Z --env-file .env crc-website
+#
+# Debian (bookworm) rather than Alpine: libSQL and Argon2 ship prebuilt glibc binaries.
+
+ARG NODE_VERSION=24
+
+# ---- 1. Install dependencies (Linux builds of the native packages) ----------
+FROM docker.io/library/node:${NODE_VERSION}-bookworm-slim AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+
+# ---- 2. Build the standalone Next.js server --------------------------------
+FROM docker.io/library/node:${NODE_VERSION}-bookworm-slim AS build
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+RUN npm run build
+
+# ---- 3. Small runtime image ------------------------------------------------
+FROM docker.io/library/node:${NODE_VERSION}-bookworm-slim AS runtime
+WORKDIR /app
+
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0 \
+    DATABASE_URL=file:/data/crc.db
+
+COPY --from=build --chown=node:node /app/.next/standalone ./
+COPY --from=build --chown=node:node /app/.next/static ./.next/static
+COPY --from=build --chown=node:node /app/public ./public
+# Migrations are applied automatically on start (src/instrumentation.ts).
+COPY --from=build --chown=node:node /app/drizzle ./drizzle
+
+# The database lives on a volume so rebuilding or replacing the container never wipes it.
+RUN mkdir -p /data && chown node:node /data
+VOLUME /data
+
+USER node
+EXPOSE 3000
+
+# Kept by Podman only when building with --format docker (OCI images ignore HEALTHCHECK).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+
+CMD ["node", "server.js"]
